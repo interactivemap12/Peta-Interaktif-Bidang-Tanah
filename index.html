@@ -1,0 +1,741 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Peta Interaktif Bidang Tanah</title>
+
+    <!-- LEAFLET CSS -->
+    <link rel="stylesheet" href="leaflet/leaflet.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f5;
+        }
+
+        /* HEADER */
+        header {
+            background: #174b35;
+            color: white;
+            padding: 16px;
+        }
+
+        header h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        /* CONTAINER */
+        .container {
+            display: flex;
+            height: calc(100vh - 58px);
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 320px;
+            padding: 15px;
+            background: white;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .sidebar h3 {
+            color: #174b35;
+            margin-top: 10px;
+        }
+
+        .sidebar label {
+            display: block;
+            font-size: 13px;
+            font-weight: bold;
+            margin-top: 12px;
+            margin-bottom: 5px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 7px 0 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        input[type="color"] {
+            height: 40px;
+            padding: 3px;
+            cursor: pointer;
+        }
+
+        input[type="range"] {
+            padding: 0;
+            cursor: pointer;
+            accent-color: #174b35;
+        }
+
+        /* PENGATURAN TAMPILAN */
+        .setting-box {
+            background: #f4f7f5;
+            padding: 12px;
+            border-radius: 7px;
+            margin-top: 15px;
+            border: 1px solid #dce7df;
+        }
+
+        .setting-box h3 {
+            margin-top: 0;
+        }
+
+        .nilai {
+            font-size: 13px;
+            color: #174b35;
+            font-weight: bold;
+        }
+
+        /* BUTTON */
+        button {
+            width: 100%;
+            padding: 10px;
+            background: #174b35;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #236a4b;
+        }
+
+        /* INFORMASI */
+        .info {
+            background: #edf5ef;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-top: 15px;
+        }
+
+        .error {
+            color: #b42318;
+            font-size: 13px;
+        }
+
+        /* PETA */
+        #map {
+            flex: 1;
+            height: 100%;
+            min-width: 0;
+        }
+
+        /* MOBILE */
+        @media(max-width: 700px) {
+            .container {
+                flex-direction: column;
+                height: calc(100vh - 58px);
+            }
+
+            .sidebar {
+                width: 100%;
+                max-height: 45%;
+            }
+
+            #map {
+                min-height: 300px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>Peta Interaktif Bidang Tanah</h2>
+</header>
+
+<div class="container">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+
+        <!-- PENCARIAN -->
+        <h3>Pencarian Bidang</h3>
+
+        <label>Cari OBJECTID atau Pemilik</label>
+
+        <input
+            type="text"
+            id="search"
+            placeholder="Masukkan kata pencarian..."
+        >
+
+        <label>Filter berdasarkan Pemilik</label>
+
+        <select id="filterPemilik">
+            <option value="">Semua Pemilik</option>
+        </select>
+
+        <hr>
+
+        <!-- PENGATURAN TAMPILAN -->
+        <div class="setting-box">
+
+            <h3>Pengaturan Tampilan</h3>
+
+            <label>Warna Bidang Tanah</label>
+
+            <input
+                type="color"
+                id="warnaBidang"
+                value="#43a66c"
+            >
+
+            <label>Transparansi Bidang (Opacity)</label>
+
+            <input
+                type="range"
+                id="opacityBidang"
+                min="0"
+                max="100"
+                value="55"
+                step="1"
+            >
+
+            <div class="nilai">
+                <span id="nilaiOpacity">55%</span>
+            </div>
+
+            <label>Warna Garis Batas</label>
+
+            <input
+                type="color"
+                id="warnaGaris"
+                value="#174b35"
+            >
+
+            <label>Ketebalan Garis Batas</label>
+
+            <input
+                type="range"
+                id="ketebalanGaris"
+                min="0"
+                max="5"
+                value="1"
+                step="0.5"
+            >
+
+            <div class="nilai">
+                <span id="nilaiGaris">1 px</span>
+            </div>
+
+            <button type="button" id="reset">
+                Reset Pengaturan
+            </button>
+
+        </div>
+
+        <!-- INFORMASI DATA -->
+        <div class="info">
+
+            <b>Informasi Data</b>
+
+            <p id="jumlah">Memuat data...</p>
+
+            <p id="status">Menyiapkan peta...</p>
+
+            <p id="error" class="error"></p>
+
+        </div>
+
+    </div>
+
+    <!-- AREA PETA -->
+    <div id="map"></div>
+
+</div>
+
+
+<!-- LEAFLET JAVASCRIPT -->
+<script src="leaflet/leaflet.js"></script>
+
+<script>
+
+    // =========================================
+    // 1. MEMBUAT PETA
+    // =========================================
+
+    var map = L.map('map', {
+
+        // Menonaktifkan kontrol zoom bawaan
+        zoomControl: false,
+
+        // Mengatur batas zoom
+        minZoom: 5,
+        maxZoom: 22,
+
+        // Mengaktifkan zoom dengan scroll mouse
+        scrollWheelZoom: true
+
+    }).setView(
+        [-7.55, 110.65], 15
+    );
+
+
+    // =========================================
+    // 2. MENAMBAHKAN TOMBOL ZOOM
+    // =========================================
+
+    L.control.zoom({
+
+        // Posisi tombol di kiri atas peta
+        position: 'topleft'
+
+    }).addTo(map);
+
+
+    // =========================================
+    // 3. BASEMAP CITRA SATELIT
+    // =========================================
+
+    var esriImagery = L.tileLayer(
+
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+
+        {
+            attribution: 'Tiles &copy; Esri',
+
+            maxZoom: 22,
+            maxNativeZoom: 18
+        }
+
+    ).addTo(map);
+
+
+    // =========================================
+    // 4. PENGATURAN AWAL BIDANG TANAH
+    // =========================================
+
+    var defaultStyle = {
+
+        color: '#174b35',
+        weight: 1,
+        fillColor: '#43a66c',
+        fillOpacity: 0.55
+
+    };
+
+    // Menyimpan pengaturan tampilan
+    var styleBidang = { ...defaultStyle };
+
+
+    // Mengambil style terbaru
+    function getStyleBidang() {
+
+        return {
+
+            color: styleBidang.color,
+            weight: styleBidang.weight,
+            fillColor: styleBidang.fillColor,
+            fillOpacity: styleBidang.fillOpacity,
+            fill: true
+
+        };
+
+    }
+
+
+    // =========================================
+    // 5. MEMBUAT LAYER GEOJSON
+    // =========================================
+
+    var bidangLayer = L.geoJSON(null, {
+
+        style: function(feature) {
+
+            return getStyleBidang();
+
+        },
+
+        onEachFeature: function(feature, layer) {
+
+            var p = feature.properties || {};
+
+            var popup = `
+                <div>
+                    <h3>Informasi Bidang Tanah</h3>
+
+                    <b>OBJECTID:</b>
+                    ${escapeHTML(p.OBJECTID)}
+                    <br>
+
+                    <b>Shape Length:</b>
+                    ${escapeHTML(p.Shape_Leng)}
+                    <br>
+
+                    <b>Shape Area:</b>
+                    ${escapeHTML(p.Shape_Area)}
+                    <br>
+
+                    <b>Pemilik:</b>
+                    ${escapeHTML(p.Pemilik)}
+
+                </div>
+            `;
+
+            layer.bindPopup(popup);
+
+        }
+
+    }).addTo(map);
+
+
+    // =========================================
+    // 6. MEMPERBARUI STYLE BIDANG TANAH
+    // =========================================
+
+    function updateStyle() {
+
+        bidangLayer.setStyle(getStyleBidang());
+
+    }
+
+
+    // =========================================
+    // 7. MENGATUR WARNA BIDANG TANAH
+    // =========================================
+
+    document.getElementById('warnaBidang')
+    .addEventListener('input', function() {
+
+        styleBidang.fillColor = this.value;
+
+        updateStyle();
+
+    });
+
+
+    // =========================================
+    // 8. MENGATUR OPACITY
+    // =========================================
+
+    document.getElementById('opacityBidang')
+    .addEventListener('input', function() {
+
+        var nilai = Number(this.value);
+
+        styleBidang.fillOpacity = nilai / 100;
+
+        document.getElementById('nilaiOpacity')
+        .textContent = nilai + '%';
+
+        updateStyle();
+
+    });
+
+
+    // =========================================
+    // 9. MENGATUR WARNA GARIS BATAS
+    // =========================================
+
+    document.getElementById('warnaGaris')
+    .addEventListener('input', function() {
+
+        styleBidang.color = this.value;
+
+        updateStyle();
+
+    });
+
+
+    // =========================================
+    // 10. MENGATUR KETEBALAN GARIS
+    // =========================================
+
+    document.getElementById('ketebalanGaris')
+    .addEventListener('input', function() {
+
+        var nilai = Number(this.value);
+
+        styleBidang.weight = nilai;
+
+        document.getElementById('nilaiGaris')
+        .textContent = nilai + ' px';
+
+        updateStyle();
+
+    });
+
+
+    // =========================================
+    // 11. RESET PENGATURAN
+    // =========================================
+
+    document.getElementById('reset')
+    .addEventListener('click', function() {
+
+        styleBidang = { ...defaultStyle };
+
+        document.getElementById('warnaBidang').value =
+            defaultStyle.fillColor;
+
+        document.getElementById('opacityBidang').value =
+            defaultStyle.fillOpacity * 100;
+
+        document.getElementById('warnaGaris').value =
+            defaultStyle.color;
+
+        document.getElementById('ketebalanGaris').value =
+            defaultStyle.weight;
+
+        document.getElementById('nilaiOpacity').textContent =
+            (defaultStyle.fillOpacity * 100) + '%';
+
+        document.getElementById('nilaiGaris').textContent =
+            defaultStyle.weight + ' px';
+
+        updateStyle();
+
+    });
+
+
+    // =========================================
+    // 12. MEMUAT DATA GEOJSON
+    // =========================================
+
+    fetch('data/Bidang_Tanah.geojson')
+
+    .then(function(response) {
+
+        if (!response.ok) {
+
+            throw new Error(
+                'File GeoJSON tidak ditemukan: ' +
+                response.status
+            );
+
+        }
+
+        return response.json();
+
+    })
+
+    .then(function(data) {
+
+        if (!data || !Array.isArray(data.features)) {
+
+            throw new Error(
+                'Format GeoJSON harus berupa FeatureCollection.'
+            );
+
+        }
+
+        // Memasukkan data ke layer
+        bidangLayer.addData(data);
+
+        var jumlahBidang = bidangLayer.getLayers().length;
+
+        document.getElementById('jumlah').textContent =
+            'Jumlah bidang: ' + jumlahBidang;
+
+        document.getElementById('status').textContent =
+            'Data berhasil dimuat';
+
+        // Zoom otomatis ke seluruh bidang tanah
+        if (jumlahBidang > 0) {
+
+            map.fitBounds(
+                bidangLayer.getBounds(),
+                { padding: [20, 20] }
+            );
+
+        }
+
+        // Mengisi daftar pemilik
+        var pemilikSet = new Set();
+
+        data.features.forEach(function(feature) {
+
+            var p = feature.properties || {};
+
+            var pemilik = p.Pemilik;
+
+            if (
+                pemilik !== null &&
+                pemilik !== undefined &&
+                String(pemilik).trim() !== ''
+            ) {
+
+                pemilikSet.add(String(pemilik));
+
+            }
+
+        });
+
+        var filter = document.getElementById('filterPemilik');
+
+        [...pemilikSet].sort().forEach(function(pemilik) {
+
+            var option = document.createElement('option');
+
+            option.value = pemilik;
+
+            option.textContent = pemilik;
+
+            filter.appendChild(option);
+
+        });
+
+        // Menyimpan data untuk pencarian
+        window.geoData = data;
+
+    })
+
+    .catch(function(error) {
+
+        document.getElementById('status').textContent =
+            'Gagal memuat data';
+
+        document.getElementById('error').textContent =
+            error.message;
+
+        console.error(error);
+
+    });
+
+
+    // =========================================
+    // 13. FUNGSI PENCARIAN DAN FILTER
+    // =========================================
+
+    function tampilkanData() {
+
+        if (!window.geoData) return;
+
+        var keyword = document.getElementById('search')
+            .value.toLowerCase().trim();
+
+        var pemilikTerpilih = document.getElementById(
+            'filterPemilik'
+        ).value;
+
+        var hasil = window.geoData.features.filter(function(f) {
+
+            var p = f.properties || {};
+
+            var id = String(p.OBJECTID ?? '').toLowerCase();
+
+            var pemilik = String(p.Pemilik ?? '').toLowerCase();
+
+            var cocokKeyword =
+                id.includes(keyword) ||
+                pemilik.includes(keyword);
+
+            var cocokPemilik =
+                pemilikTerpilih === '' ||
+                String(p.Pemilik ?? '') === pemilikTerpilih;
+
+            return cocokKeyword && cocokPemilik;
+
+        });
+
+        // Menghapus layer sebelumnya
+        bidangLayer.clearLayers();
+
+        // Memasukkan hasil pencarian
+        // Style tetap mengikuti pengaturan terbaru
+        bidangLayer.addData({
+
+            type: 'FeatureCollection',
+
+            features: hasil
+
+        });
+
+        document.getElementById('jumlah').textContent =
+            'Bidang ditemukan: ' + hasil.length;
+
+        // Zoom ke hasil pencarian
+        if (hasil.length > 0) {
+
+            map.fitBounds(
+                bidangLayer.getBounds(),
+                { padding: [20, 20] }
+            );
+
+        }
+
+    }
+
+
+    // Event pencarian
+    document.getElementById('search')
+    .addEventListener('input', tampilkanData);
+
+
+    // Event filter pemilik
+    document.getElementById('filterPemilik')
+    .addEventListener('change', tampilkanData);
+
+
+    // =========================================
+    // 14. KONTROL LAYER
+    // =========================================
+
+    L.control.layers(
+
+        {
+            'Citra Satelit Esri': esriImagery
+        },
+
+        {
+            'Bidang Tanah': bidangLayer
+        },
+
+        {
+            collapsed: true
+        }
+
+    ).addTo(map);
+
+
+    // =========================================
+    // 15. PENGAMAN TEKS POPUP
+    // =========================================
+
+    function escapeHTML(value) {
+
+        if (value === null || value === undefined) {
+
+            return '-';
+
+        }
+
+        return String(value).replace(/[&<>"']/g, function(c) {
+
+            return {
+
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+
+            }[c];
+
+        });
+
+    }
+
+</script>
+
+</body>
+</html>
